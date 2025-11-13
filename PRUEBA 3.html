@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Avance Diseño Instruccional — Carreras (Desplegable)</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f7fafc;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#2563eb;
+      --radius:12px;
+      --shadow: 0 6px 18px rgba(17,24,39,0.06);
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: Inter, "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial;
+      background:var(--bg);
+      margin:18px;
+      color:#0f172a;
+      -webkit-font-smoothing:antialiased;
+    }
+    header{
+      display:flex;
+      gap:16px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom:18px;
+      flex-wrap:wrap;
+    }
+    header h1{
+      font-size:20px;
+      margin:0;
+    }
+    .controls{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .btn{
+      padding:8px 12px;
+      border-radius:8px;
+      border:0;
+      cursor:pointer;
+      font-weight:600;
+      background:var(--accent);
+      color:white;
+    }
+    .btn.secondary{
+      background:#0f172a10;
+      color:#0f172a;
+    }
+    .btn.warn{ background:#ef4444; }
+    .list-carreras{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      max-width:1200px;
+      margin:0 auto;
+    }
+    .carrera-card{
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:12px;
+      box-shadow:var(--shadow);
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .carrera-header{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:12px;
+    }
+    .carrera-title{ font-weight:800; font-size:16px; }
+    .carrera-meta{ font-size:13px; color:var(--muted); }
+    .toggle-btn{
+      padding:8px 10px;
+      border-radius:8px;
+      border:0;
+      cursor:pointer;
+      background:#111827;
+      color:white;
+    }
+    .panel{
+      overflow:hidden;
+      transition: all 240ms ease;
+      border-top:1px solid #eef2f7;
+      padding-top:12px;
+      display:none; /* collapsed by default */
+    }
+
+    /* Inside panel layout */
+    .panel-grid{
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:14px;
+    }
+    @media(max-width:980px){
+      .panel-grid{ grid-template-columns: 1fr; }
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      font-size:13px;
+    }
+    th,td{
+      padding:8px 10px;
+      border-bottom:1px solid #eef2f7;
+      text-align:left;
+      vertical-align:middle;
+    }
+    thead th{ font-weight:700; background:#fbfdff; position:sticky; top:0; z-index:1; }
+    tr:nth-child(even){ background:#fbfdff; }
+    .status-pill{ padding:6px 8px; border-radius:999px; font-weight:700; font-size:12px; display:inline-block; }
+    .entregado{ background:#dcfce7; color:#14532d; }
+    .progreso{ background:#fef3c7; color:#92400e; }
+    .no{ background:#fee2e2; color:#7f1d1d; }
+    .row-inputs{ display:flex; gap:8px; margin-top:8px; align-items:center; }
+    input[type="text"], input[type="number"], select{
+      padding:8px;
+      border-radius:8px;
+      border:1px solid #e6eefc;
+      outline:none;
+      font-size:13px;
+    }
+    .small-btn{ padding:8px 10px; border-radius:8px; border:0; cursor:pointer; font-size:13px; }
+    .small-btn.add{ background:#10b981; color:white; }
+    .small-btn.del{ background:#ef4444; color:white; }
+    .small-btn.gray{ background:#e6eefc; color:#0f172a; }
+    .legend{ display:flex; gap:10px; align-items:center; font-size:13px; color:var(--muted); }
+    .color-dot{ width:12px; height:12px; border-radius:4px; display:inline-block; }
+    .searchbar input{ padding:8px 12px; border-radius:10px; border:1px solid #e6eefc; width:260px; }
+    footer{ margin-top:18px; text-align:center; color:var(--muted); font-size:13px; }
+
+    /* helper: show panel */
+    .panel.open{ display:block; }
+
+    /* progress bar */
+    .progress-bar{ height:10px; background:#eef2f7; border-radius:999px; overflow:hidden; }
+    .progress-bar > i{ display:block; height:100%; background:linear-gradient(90deg,#22c55e,#16a34a); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Avance Diseño Instruccional</h1>
+      <div class="carrera-meta">Haz clic en cada carrera para ver sus asignaturas, la gráfica y las acciones. Se pueden abrir varias a la vez.</div>
+    </div>
+
+    <div class="controls">
+      <div class="searchbar">
+        <input id="searchInput" type="text" placeholder="Buscar asignatura o carrera..." />
+      </div>
+      <button class="btn" id="btnExport">Exportar JSON</button>
+      <label class="btn secondary" for="importFile" style="cursor:pointer;">Importar JSON</label>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
+      <button class="btn warn" id="btnReset">Restablecer datos iniciales</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="list-carreras" id="listCarreras"></section>
+  </main>
+
+  <footer>
+    <div class="carrera-meta">Datos guardados en localStorage — clave: <code>avance_carreras_v1</code>. Atajo: <strong>Ctrl/Cmd + S</strong> para exportar snapshot.</div>
+  </footer>
+
+<script>
+/* ==========================
+   Datos iniciales (tal cual los proporcionados)
+   ========================== */
+const INITIAL_DATA = [
+  {
+    "id": "ia",
+    "nombre": "Ingeniería en Inteligencia Artificial",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Introducción a la Inteligencia Artificial","status":"entregado"},
+      {"cuatri":1,"nombre":"Cálculo Diferencial","status":"entregado"},
+      {"cuatri":1,"nombre":"Álgebra Lineal","status":"entregado"},
+      {"cuatri":1,"nombre":"Matemáticas Discretas y Lógica","status":"entregado"},
+      {"cuatri":1,"nombre":"Fundamentos de Programación (Python)","status":"entregado"},
+      {"cuatri":2,"nombre":"Probabilidad y Estadística","status":"entregado"},
+      {"cuatri":2,"nombre":"Estructura de Datos y Algoritmos","status":"entregado"},
+      {"cuatri":2,"nombre":"Programación Orientada a Objetos","status":"entregado"},
+      {"cuatri":2,"nombre":"Ética y Responsabilidad en la Inteligencia Artificial","status":"entregado"},
+      {"cuatri":2,"nombre":"Cálculo Integral y Multivariado","status":"entregado"},
+      {"cuatri":3,"nombre":"Optimización Matemática para IA","status":"progreso"},
+      {"cuatri":3,"nombre":"Bases de Datos","status":"progreso"},
+      {"cuatri":3,"nombre":"Arquitectura de Computadoras y Sistemas Operativos","status":"entregado"},
+      {"cuatri":3,"nombre":"Programación Avanzada y Paradigmas","status":"entregado"},
+      {"cuatri":3,"nombre":"Inglés Técnico y Profesional","status":"entregado"},
+      {"cuatri":4,"nombre":"Fundamentos de Ciencias de la Computación","status":"progreso"},
+      {"cuatri":4,"nombre":"Aprendizaje Automático I (Supervisado)","status":"progreso"},
+      {"cuatri":4,"nombre":"Procesamiento de Lenguaje Natural I: Fundamentos y Lingüística Computacional","status":"progreso"},
+      {"cuatri":4,"nombre":"Introducción a la Visión por Computadora y Procesamiento Digital de Imágenes","status":"progreso"},
+      {"cuatri":4,"nombre":"Habilidades de Comunicación y Narrativa de Datos","status":"no"},
+      {"cuatri":5,"nombre":"Aprendizaje Automático II (No Supervisado y por Refuerzo)","status":"no"},
+      {"cuatri":5,"nombre":"Ingeniería de Software para Sistemas Inteligentes","status":"progreso"},
+      {"cuatri":5,"nombre":"Inteligencia Artificial Explicable (XAI)","status":"progreso"},
+      {"cuatri":5,"nombre":"Principios de Robótica y Sistemas Autónomos","status":"progreso"},
+      {"cuatri":5,"nombre":"Emprendimiento e Innovación en IA","status":"progreso"},
+      {"cuatri":6,"nombre":"Ingeniería de Características y Preprocesamiento de Datos","status":"progreso"},
+      {"cuatri":6,"nombre":"Análisis de Datos y Visualización","status":"progreso"},
+      {"cuatri":6,"nombre":"Aprendizaje Profundo I: Redes Neuronales Convolucionales (CNNs)","status":"progreso"},
+      {"cuatri":6,"nombre":"Cómputo en la Nube para IA","status":"progreso"},
+      {"cuatri":6,"nombre":"Legislación y Regulación de la Inteligencia Artificial","status":"progreso"},
+      {"cuatri":7,"nombre":"Aprendizaje Profundo II: Redes Neuronales Recurrentes y Transformers (NLP Avanzado)","status":"progreso"},
+      {"cuatri":7,"nombre":"Diseño Centrado en el Usuario e Interacción Humano-IA","status":"progreso"},
+      {"cuatri":7,"nombre":"Simulación de Sistemas Inteligentes","status":"progreso"},
+      {"cuatri":7,"nombre":"Ciberseguridad en Sistemas para IA","status":"progreso"},
+      {"cuatri":7,"nombre":"Metodología de la Investigación y Publicación Científica","status":"progreso"},
+      {"cuatri":8,"nombre":"Agentes Inteligentes y Sistemas Multiagente","status":"progreso"},
+      {"cuatri":8,"nombre":"MLOps (Machine Learning Operations)","status":"progreso"},
+      {"cuatri":8,"nombre":"Macrodatos y Ecosistemas de Procesamiento","status":"progreso"},
+      {"cuatri":8,"nombre":"Formulación y Evaluación de Proyectos de IA","status":"progreso"},
+      {"cuatri":8,"nombre":"Tópicos Avanzados en Inteligencia Artificial","status":"no"},
+      {"cuatri":9,"nombre":"Auditoría y Validación de Modelos de IA","status":"no"},
+      {"cuatri":9,"nombre":"Seminario de Proyecto de Ingeniería en IA","status":"progreso"},
+      {"cuatri":9,"nombre":"Proyecto de Ingeniería en Inteligencia Artificial","status":"progreso"},
+      {"cuatri":9,"nombre":"Prácticas Profesionales","status":"progreso"},
+      {"cuatri":9,"nombre":"Optativa de Integración (si aplica)","status":"no"},
+      {"cuatri":6,"nombre":"Visión por Computadora Detección  y Reconocimiento de Objetos","status":"progreso"}
+    ]
+  },
+  {
+    "id": "negocios",
+    "nombre": "Ingeniería en Negocios",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Comunicación profesional y negociación","status":"entregado"},
+      {"cuatri":1,"nombre":"Fundamentos de administración","status":"entregado"},
+      {"cuatri":1,"nombre":"Matemáticas financieras","status":"entregado"},
+      {"cuatri":1,"nombre":"Educación financiera","status":"entregado"},
+      {"cuatri":1,"nombre":"Fundamentos de programación (Python)","status":"entregado"},
+      {"cuatri":2,"nombre":"Probabilidad y estadística","status":"entregado"},
+      {"cuatri":2,"nombre":"Microeconomía","status":"entregado"},
+      {"cuatri":2,"nombre":"Contabilidad administrativa","status":"entregado"},
+      {"cuatri":2,"nombre":"Estructura y comportamiento organizacional","status":"entregado"},
+      {"cuatri":2,"nombre":"Metodología de la investigación","status":"no"},
+      {"cuatri":3,"nombre":"Investigación de operaciones","status":"no"},
+      {"cuatri":3,"nombre":"Estadística inferencial y modelado","status":"no"},
+      {"cuatri":3,"nombre":"Macroeconomía","status":"no"},
+      {"cuatri":3,"nombre":"Contabilidad financiera y de costos","status":"no"},
+      {"cuatri":3,"nombre":"Ética y responsabilidad social empresarial","status":"no"},
+      {"cuatri":4,"nombre":"Cálculo integral y diferencial","status":"entregado"},
+      {"cuatri":4,"nombre":"Finanzas en los negocios","status":"entregado"},
+      {"cuatri":4,"nombre":"Análisis financiero","status":"no"},
+      {"cuatri":4,"nombre":"Logística y cadena de suministros","status":"no"},
+      {"cuatri":4,"nombre":"Análisis y visualización de datos (herramientas BI)","status":"no"},
+      {"cuatri":5,"nombre":"Costos y presupuestos","status":"entregado"},
+      {"cuatri":5,"nombre":"Derecho empresarial y laboral","status":"no"},
+      {"cuatri":5,"nombre":"Ingeniería de procesos y mejora continua","status":"no"},
+      {"cuatri":5,"nombre":"Liderazgo estratégico y gestión de cambio","status":"no"},
+      {"cuatri":5,"nombre":"Finanzas corporativas y evaluación de proyectos","status":"no"},
+      {"cuatri":6,"nombre":"Economía y finanzas internacionales","status":"entregado"},
+      {"cuatri":6,"nombre":"Auditoría administrativa y financiera","status":"entregado"},
+      {"cuatri":6,"nombre":"Gestión y planeación estratégica organizacional","status":"no"},
+      {"cuatri":6,"nombre":"Emprendimiento e innovación","status":"no"},
+      {"cuatri":6,"nombre":"Ciberseguridad empresarial y privacidad de datos","status":"no"},
+      {"cuatri":7,"nombre":"Inteligencia artificial aplicada a los negocios","status":"no"},
+      {"cuatri":7,"nombre":"Optimización empresarial","status":"no"},
+      {"cuatri":7,"nombre":"Comercio electrónico y estrategias digitales","status":"no"},
+      {"cuatri":7,"nombre":"Diseño y gestión de datos","status":"no"},
+      {"cuatri":7,"nombre":"Ciencia de datos aplicada a negocios","status":"no"},
+      {"cuatri":8,"nombre":"Inteligencia financiera digital","status":"no"},
+      {"cuatri":8,"nombre":"Neuromercadotecnia","status":"no"},
+      {"cuatri":8,"nombre":"Macrodatos para negocios","status":"no"},
+      {"cuatri":8,"nombre":"Gestión de la cadena de suministro 4.0","status":"no"},
+      {"cuatri":8,"nombre":"Desarrollo sostenible de negocios","status":"no"},
+      {"cuatri":9,"nombre":"Problemáticas y necesidades de México","status":"entregado"},
+      {"cuatri":9,"nombre":"Administración y evaluación de proyectos","status":"no"},
+      {"cuatri":9,"nombre":"Simulación de sistemas empresariales","status":"no"},
+      {"cuatri":9,"nombre":"Proyecto de ingeniería en negocios","status":"no"},
+      {"cuatri":9,"nombre":"Especialización e integración","status":"no"}
+    ]
+  },
+  {
+    "id": "derecho",
+    "nombre": "Licenciatura en Derecho (No Escolarizada)",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Introducción al estudio del Derecho","status":"progreso"},
+      {"cuatri":1,"nombre":"Derecho Romano","status":"progreso"},
+      {"cuatri":1,"nombre":"Historia del Derecho Mexicano","status":"progreso"},
+      {"cuatri":1,"nombre":"Teoría Política y del Estado","status":"progreso"},
+      {"cuatri":2,"nombre":"Derecho Constitucional","status":"progreso"},
+      {"cuatri":2,"nombre":"Sociología Jurídica","status":"progreso"},
+      {"cuatri":2,"nombre":"Filosofía del Derecho","status":"no"},
+      {"cuatri":2,"nombre":"Metodología de la Investigación","status":"no"},
+      {"cuatri":3,"nombre":"Derecho Civil","status":"progreso"},
+      {"cuatri":3,"nombre":"Derecho Mercantil","status":"progreso"},
+      {"cuatri":3,"nombre":"Derechos Humanos","status":"progreso"},
+      {"cuatri":3,"nombre":"Economía Política","status":"progreso"},
+      {"cuatri":4,"nombre":"Contratos Civiles","status":"no"},
+      {"cuatri":4,"nombre":"Teoría del Delito y de la Pena","status":"progreso"},
+      {"cuatri":4,"nombre":"Derecho Laboral","status":"no"},
+      {"cuatri":4,"nombre":"Sistema Financiero Mexicano","status":"no"},
+      {"cuatri":5,"nombre":"Derecho Penal","status":"no"},
+      {"cuatri":5,"nombre":"Sociedades y Contratos Mercantiles","status":"no"},
+      {"cuatri":5,"nombre":"Teoría General del Proceso","status":"no"},
+      {"cuatri":5,"nombre":"Derecho de la Propiedad Intelectual en el Entorno Digital","status":"no"},
+      {"cuatri":6,"nombre":"Argumentación Jurídica","status":"no"},
+      {"cuatri":6,"nombre":"Derecho Ambiental","status":"no"},
+      {"cuatri":6,"nombre":"Derecho Administrativo","status":"no"},
+      {"cuatri":6,"nombre":"Ética Profesional","status":"no"},
+      {"cuatri":7,"nombre":"Derecho Electoral","status":"no"},
+      {"cuatri":7,"nombre":"Derecho Empresarial","status":"no"},
+      {"cuatri":7,"nombre":"Derecho Agrario","status":"no"},
+      {"cuatri":7,"nombre":"Derecho Procesal Civil","status":"no"},
+      {"cuatri":8,"nombre":"Amparo","status":"no"},
+      {"cuatri":8,"nombre":"Derecho Notarial","status":"no"},
+      {"cuatri":8,"nombre":"Juicios Orales","status":"no"},
+      {"cuatri":8,"nombre":"Derecho Fiscal","status":"no"},
+      {"cuatri":9,"nombre":"Derecho Internacional Público","status":"no"},
+      {"cuatri":9,"nombre":"Derecho Procesal Administrativo","status":"no"},
+      {"cuatri":9,"nombre":"Negociación, Mediación y Resolución Alternativa de Conflictos","status":"no"},
+      {"cuatri":9,"nombre":"Ciberseguridad y Delitos Informáticos","status":"no"}
+    ]
+  },
+  {
+    "id": "pedagogia",
+    "nombre": "Licenciatura en Pedagogía (No Escolarizada)",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Introducción a la Pedagogía","status":"entregado"},
+      {"cuatri":1,"nombre":"Historia de la Educación en México","status":"entregado"},
+      {"cuatri":1,"nombre":"Filosofía y Epistemología de la Educación","status":"no"},
+      {"cuatri":1,"nombre":"Teorías del Aprendizaje Contemporáneas","status":"entregado"},
+      {"cuatri":2,"nombre":"Teorías Pedagógicas","status":"entregado"},
+      {"cuatri":2,"nombre":"Sistema Educativo Nacional","status":"entregado"},
+      {"cuatri":2,"nombre":"Ética y Pedagogía","status":"entregado"},
+      {"cuatri":2,"nombre":"Fundamentos Teóricos del Desarrollo de la Infancia","status":"entregado"},
+      {"cuatri":3,"nombre":"Didáctica General","status":"entregado"},
+      {"cuatri":3,"nombre":"Sociología de la Educación","status":"entregado"},
+      {"cuatri":3,"nombre":"Fundamentos Teóricos del Desarrollo de la Adolescencia","status":"entregado"},
+      {"cuatri":3,"nombre":"Diversidad e Inclusión Pedagógica","status":"no"},
+      {"cuatri":4,"nombre":"Principios de la Educación para la Sostenibilidad Social","status":"entregado"},
+      {"cuatri":4,"nombre":"Fundamentos Teóricos del Desarrollo del Adulto","status":"no"},
+      {"cuatri":4,"nombre":"Metodología de la Investigación Educativa","status":"no"},
+      {"cuatri":4,"nombre":"Pedagogía Social","status":"no"},
+      {"cuatri":5,"nombre":"Retos y Tendencias de la Educación en México","status":"entregado"},
+      {"cuatri":5,"nombre":"Tecnología Educativa y Ambientes Innovadores de Aprendizaje","status":"no"},
+      {"cuatri":5,"nombre":"Pedagogía y Tecnologías Emergentes","status":"no"},
+      {"cuatri":5,"nombre":"Marco Legal y Normativo de la Educación","status":"no"},
+      {"cuatri":6,"nombre":"Fundamentos y Diseño Curricular","status":"entregado"},
+      {"cuatri":6,"nombre":"Orientación Educativa y Vocacional","status":"no"},
+      {"cuatri":6,"nombre":"Estadística Aplicada a la Educación","status":"no"},
+      {"cuatri":6,"nombre":"Análisis de Datos Educativos","status":"no"},
+      {"cuatri":7,"nombre":"Investigación Pedagógica","status":"no"},
+      {"cuatri":7,"nombre":"Educación Intercultural","status":"no"},
+      {"cuatri":7,"nombre":"Estrategias Digitales en Pedagogía","status":"no"},
+      {"cuatri":7,"nombre":"Didáctica Aplicada","status":"no"},
+      {"cuatri":8,"nombre":"Neuroeducación: Análisis Teórico","status":"no"},
+      {"cuatri":8,"nombre":"Diseño Instruccional para la Educación a Distancia","status":"entregado"},
+      {"cuatri":8,"nombre":"Evaluación y Calidad Educativa","status":"entregado"},
+      {"cuatri":8,"nombre":"Taller de Diseño y Evaluación Curricular","status":"entregado"},
+      {"cuatri":9,"nombre":"Gestión de Plataformas de Aprendizaje (LMS)","status":"no"},
+      {"cuatri":9,"nombre":"Intervención Pedagógica","status":"entregado"},
+      {"cuatri":9,"nombre":"Fundamentos de la Inteligencia Artificial en la Educación","status":"no"},
+      {"cuatri":9,"nombre":"Seminario de Titulación","status":"no"},
+      {"cuatri":8,"nombre":"Sistemas de Gestión de la Calidad Educativa.","status":"entregado"}
+    ]
+  },
+  {
+    "id": "maestria",
+    "nombre": "Maestría en Educación (No Escolarizada)",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Fundamentos Epistemológicos de la Educación","status":"entregado"},
+      {"cuatri":1,"nombre":"Metodología de la Investigación Educativa","status":"entregado"},
+      {"cuatri":2,"nombre":"Teorías del Aprendizaje y Desarrollo Cognitivo","status":"entregado"},
+      {"cuatri":2,"nombre":"Innovación Pedagógica y Tecnologías para el Aprendizaje","status":"entregado"},
+      {"cuatri":3,"nombre":"Educación y Diversidad Inclusiva","status":"no"},
+      {"cuatri":3,"nombre":"Estadística Aplicada a la Educación","status":"no"},
+      {"cuatri":4,"nombre":"Diseño Curricular y Planificación Educativa","status":"entregado"},
+      {"cuatri":4,"nombre":"Evaluación del Aprendizaje y Programas Educativos","status":"no"},
+      {"cuatri":5,"nombre":"Liderazgo y Gestión de Proyectos Educativos","status":"no"},
+      {"cuatri":2,"nombre":"Fundamentos Sociopolíticos de la Educación en México.","status":"no"},
+      {"cuatri":6,"nombre":"Proyecto Integrador: Intervención Educativa","status":"no"}
+    ]
+  },
+  {
+    "id": "doctorado",
+    "nombre": "Doctorado en Educación (No Escolarizada)",
+    "asignaturas": [
+      {"cuatri":1,"nombre":"Fundamentos Epistemológicos de la Educación","status":"entregado"},
+      {"cuatri":1,"nombre":"Metodología de la Investigación Educativa","status":"entregado"},
+      {"cuatri":2,"nombre":"Fundamentos Sociopolíticos de la Educación en México","status":"no"},
+      {"cuatri":2,"nombre":"Análisis Crítico de las Políticas Educativas y el Marco Legal en México","status":"no"},
+      {"cuatri":3,"nombre":"Teorías del Aprendizaje y Desarrollo Cognitivo","status":"entregado"},
+      {"cuatri":3,"nombre":"Innovación Pedagógica y Tecnologías para el Aprendizaje","status":"entregado"},
+      {"cuatri":4,"nombre":"Educación y Diversidad Inclusiva","status":"no"},
+      {"cuatri":4,"nombre":"Estadística Aplicada a la Educación","status":"no"},
+      {"cuatri":5,"nombre":"Análisis Avanzado de Datos Cualitativos y Cuantitativos","status":"progreso"},
+      {"cuatri":5,"nombre":"Didáctica en el Contexto de la Educación Superior","status":"no"},
+      {"cuatri":6,"nombre":"Análisis Crítico del Currículo en la Era Digital","status":"no"},
+      {"cuatri":6,"nombre":"Diseño Curricular y Planificación Educativa","status":"progreso"},
+      {"cuatri":7,"nombre":"Evaluación del Aprendizaje y Programas Educativos","status":"no"},
+      {"cuatri":7,"nombre":"Liderazgo y Gestión de Proyectos Educativos","status":"no"},
+      {"cuatri":8,"nombre":"Proyecto Integrador: Intervención Educativa","status":"no"},
+      {"cuatri":8,"nombre":"Innovación Educativa: Políticas Públicas y Reformas Educativas en México","status":"no"},
+      {"cuatri":9,"nombre":"Proyecto de Tesis Doctoral","status":"no"},
+      {"cuatri":9,"nombre":"Taller de Tesis Doctoral","status":"no"},
+      {"cuatri":9,"nombre":"Pedagogía Universitaria y Docencia Digital","status":"no"},
+      {"cuatri":9,"nombre":"Evaluación y Gobernanza de la Calidad Educativa","status":"no"}
+    ]
+  }
+];
+
+/* ==========================
+   Storage & state
+   ========================== */
+const STORAGE_KEY = 'avance_carreras_v1';
+function deepCopy(o){ return JSON.parse(JSON.stringify(o)); }
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return deepCopy(INITIAL_DATA);
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) return deepCopy(INITIAL_DATA);
+    return parsed;
+  }catch(e){
+    console.error('Error cargando localStorage', e);
+    return deepCopy(INITIAL_DATA);
+  }
+}
+function saveData(data){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data, null, 2));
+}
+
+let DATA = loadData();
+const charts = {}; // store chart instances by carrera id
+
+/* ==========================
+   Rendering: create the list of carrera cards (collapsed)
+   ========================== */
+const listEl = document.getElementById('listCarreras');
+const searchInput = document.getElementById('searchInput');
+
+function renderCarreras(filter = ''){
+  listEl.innerHTML = '';
+  const ft = (filter || '').trim().toLowerCase();
+  DATA.forEach(c => {
+    // if filter present, show only if carrera or any asign matches
+    if(ft){
+      const matchesCarr = c.nombre.toLowerCase().includes(ft);
+      const matchesAsign = c.asignaturas.some(a => a.nombre.toLowerCase().includes(ft));
+      if(!matchesCarr && !matchesAsign) return;
+    }
+
+    const total = c.asignaturas.length;
+    const ent = c.asignaturas.filter(a=>a.status==='entregado').length;
+    const prog = c.asignaturas.filter(a=>a.status==='progreso').length;
+    const no = c.asignaturas.filter(a=>a.status==='no').length;
+    const pct = total ? Math.round((ent/total)*100) : 0;
+
+    const card = document.createElement('article');
+    card.className = 'carrera-card';
+    card.id = `card-${c.id}`;
+    card.innerHTML = `
+      <div class="carrera-header">
+        <div>
+          <div class="carrera-title">${c.nombre}</div>
+          <div class="carrera-meta">Asignaturas: <strong>${total}</strong> — Entregado: <strong>${ent}</strong>, En progreso: <strong>${prog}</strong>, No iniciado: <strong>${no}</strong></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="min-width:180px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Progreso general</div>
+            <div class="progress-bar"><i style="width:${pct}%;"></i></div>
+          </div>
+          <button class="toggle-btn" data-carrera="${c.id}" aria-expanded="false">Mostrar</button>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-${c.id}">
+        <!-- content injected when opened -->
+        <div class="panel-loading" id="loading-${c.id}" style="display:none">Cargando...</div>
+        <div class="panel-content" id="content-${c.id}" style="display:none"></div>
+      </div>
+    `;
+
+    listEl.appendChild(card);
+
+    // toggle button
+    const btn = card.querySelector('.toggle-btn');
+    const panel = card.querySelector(`#panel-${c.id}`);
+    btn.addEventListener('click', () => {
+      const isOpen = panel.classList.contains('open');
+      if(isOpen){
+        // close
+        panel.classList.remove('open');
+        panel.querySelector('.panel-content').style.display = 'none';
+        btn.textContent = 'Mostrar';
+        btn.setAttribute('aria-expanded','false');
+      } else {
+        // open (multiple allowed)
+        panel.classList.add('open');
+        btn.textContent = 'Ocultar';
+        btn.setAttribute('aria-expanded','true');
+        // render content if not yet rendered
+        const contentEl = document.getElementById(`content-${c.id}`);
+        if(contentEl && contentEl.innerHTML.trim()===''){
+          renderPanelContent(c.id);
+        } else {
+          contentEl.style.display = 'block';
+        }
+      }
+    });
+  });
+}
+
+/* ==========================
+   Render the inner panel (table, chart, controls) for a carrera
+   ========================== */
+function renderPanelContent(carreraId){
+  const carrera = DATA.find(x=>x.id===carreraId);
+  if(!carrera) return;
+  const contentEl = document.getElementById(`content-${carreraId}`);
+  contentEl.style.display = 'block';
+  contentEl.innerHTML = `
+    <div class="panel-grid">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div class="carrera-meta">Tabla de asignaturas</div>
+          <div class="legend">
+            <div class="item"><span class="color-dot" style="background:#dcfce7"></span>Entregado</div>
+            <div class="item"><span class="color-dot" style="background:#fef3c7"></span>En progreso</div>
+            <div class="item"><span class="color-dot" style="background:#fee2e2"></span>No iniciado</div>
+          </div>
+        </div>
+
+        <div style="overflow:auto;max-height:420px">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:80px">Cuatrimestre</th>
+                <th>Asignatura</th>
+                <th style="width:150px">Estado</th>
+                <th style="width:130px">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-${carreraId}"></tbody>
+          </table>
+        </div>
+
+        <div class="row-inputs" style="margin-top:8px">
+          <input type="number" id="input-cuatri-${carreraId}" placeholder="Cuatr." min="1" style="width:90px" />
+          <input type="text" id="input-nombre-${carreraId}" placeholder="Nombre de la asignatura" style="flex:1" />
+          <select id="input-status-${carreraId}">
+            <option value="entregado">entregado</option>
+            <option value="progreso">progreso</option>
+            <option value="no">no</option>
+          </select>
+          <button class="small-btn add" id="btn-add-${carreraId}">Agregar</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+        <canvas id="chart-${carreraId}" width="320" height="240"></canvas>
+        <div class="carrera-meta">Gráfica: estado por número de asignaturas</div>
+        <div style="display:flex;flex-direction:column;gap:8px;width:100%">
+          <button class="small-btn gray" id="btn-export-${carreraId}">Exportar esta carrera</button>
+          <button class="small-btn del" id="btn-clear-${carreraId}">Borrar todas</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // populate table body
+  renderTableBody(carreraId, carrera.asignaturas);
+
+  // hook add button
+  document.getElementById(`btn-add-${carreraId}`).addEventListener('click', () => {
+    const cuatri = parseInt(document.getElementById(`input-cuatri-${carreraId}`).value) || 1;
+    const nombre = (document.getElementById(`input-nombre-${carreraId}`).value || '').trim();
+    const status = document.getElementById(`input-status-${carreraId}`).value;
+    if(!nombre){ alert('Escribe un nombre de asignatura'); return; }
+    addAsignatura(carreraId, { cuatri, nombre, status });
+    document.getElementById(`input-cuatri-${carreraId}`).value = '';
+    document.getElementById(`input-nombre-${carreraId}`).value = '';
+    document.getElementById(`input-status-${carreraId}`).value = 'entregado';
+  });
+
+  // export this carrera
+  document.getElementById(`btn-export-${carreraId}`).addEventListener('click', () => {
+    const c = DATA.find(x=>x.id===carreraId);
+    downloadJSON(c, `${carreraId}_carrera.json`);
+  });
+
+  // clear all asignaturas
+  document.getElementById(`btn-clear-${carreraId}`).addEventListener('click', () => {
+    if(!confirm('¿Borrar todas las asignaturas de esta carrera?')) return;
+    const idx = DATA.findIndex(x=>x.id===carreraId);
+    if(idx>=0){
+      DATA[idx].asignaturas = [];
+      saveData(DATA);
+      renderTableBody(carreraId, DATA[idx].asignaturas);
+      rebuildChart(carreraId);
+      // update header meta numbers
+      renderCarreras(searchInput.value);
+    }
+  });
+
+  // build chart for this carrera
+  buildChartForCarrera(carreraId);
+}
+
+/* ==========================
+   Table rendering & actions
+   ========================== */
+function renderTableBody(carreraId, asignaturas){
+  const tbody = document.getElementById(`tbody-${carreraId}`);
+  if(!tbody) return;
+  tbody.innerHTML = '';
+  const arr = [...asignaturas].sort((a,b)=> (a.cuatri - b.cuatri) || a.nombre.localeCompare(b.nombre));
+  const ft = (searchInput.value || '').trim().toLowerCase();
+
+  arr.forEach(a => {
+    // filter by search if active: show only matching asignaturas (or if carrera name matches, handled earlier)
+    if(ft && !a.nombre.toLowerCase().includes(ft) && !String(a.cuatri).includes(ft)) return;
+    const tr = document.createElement('tr');
+    const cls = a.status === 'entregado' ? 'entregado' : (a.status === 'progreso' ? 'progreso' : 'no');
+    tr.innerHTML = `
+      <td>${a.cuatri}</td>
+      <td style="min-width:200px">${escapeHtml(a.nombre)}</td>
+      <td><span class="status-pill ${cls}">${a.status}</span></td>
+      <td>
+        <div style="display:flex;gap:8px">
+          <button class="small-btn gray" data-action="toggle" data-carrera="${carreraId}" data-nombre="${encodeURIComponent(a.nombre)}">Cambiar</button>
+          <button class="small-btn del" data-action="delete" data-carrera="${carreraId}" data-nombre="${encodeURIComponent(a.nombre)}">Borrar</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // attach event listeners for row buttons
+  tbody.querySelectorAll('button').forEach(btn => {
+    const action = btn.dataset.action;
+    const carreraId = btn.dataset.carrera;
+    const nombre = decodeURIComponent(btn.dataset.nombre || '');
+    if(action === 'delete'){
+      btn.addEventListener('click', () => {
+        if(confirm(`¿Borrar "${nombre}"?`)){
+          deleteAsignatura(carreraId, nombre);
+        }
+      });
+    } else if(action === 'toggle'){
+      btn.addEventListener('click', () => {
+        const c = DATA.find(x=>x.id===carreraId);
+        if(!c) return;
+        const a = c.asignaturas.find(s=>s.nombre===nombre);
+        if(!a) return;
+        const order = ['entregado','progreso','no'];
+        const idx = order.indexOf(a.status);
+        a.status = order[(idx+1)%order.length];
+        saveData(DATA);
+        // update table and chart
+        renderTableBody(carreraId, c.asignaturas);
+        rebuildChart(carreraId);
+        // update header meta numbers
+        renderCarreras(searchInput.value);
+      });
+    }
+  });
+}
+
+/* ==========================
+   CRUD
+   ========================== */
+function addAsignatura(carreraId, asign){
+  const c = DATA.find(x=>x.id===carreraId);
+  if(!c) return alert('Carrera no encontrada');
+  const exists = c.asignaturas.some(a=>a.nombre === asign.nombre);
+  if(exists){
+    if(!confirm('Ya existe una asignatura con ese nombre. ¿Agregar de todas formas?')) return;
+  }
+  c.asignaturas.push({ cuatri: Number(asign.cuatri) || 1, nombre: asign.nombre, status: asign.status || 'no' });
+  saveData(DATA);
+  renderTableBody(carreraId, c.asignaturas);
+  rebuildChart(carreraId);
+  renderCarreras(searchInput.value);
+}
+
+function deleteAsignatura(carreraId, nombre){
+  const c = DATA.find(x=>x.id===carreraId);
+  if(!c) return;
+  c.asignaturas = c.asignaturas.filter(a=>a.nombre !== nombre);
+  // fallback: try decode
+  if(!c.asignaturas.length) {
+    c.asignaturas = c.asignaturas.filter(a=>a.nombre !== decodeURIComponent(nombre));
+  }
+  saveData(DATA);
+  renderTableBody(carreraId, c.asignaturas);
+  rebuildChart(carreraId);
+  renderCarreras(searchInput.value);
+}
+
+/* ==========================
+   Charts
+   ========================== */
+function buildChartForCarrera(carreraId){
+  const canvas = document.getElementById(`chart-${carreraId}`);
+  if(!canvas) return;
+  const carrera = DATA.find(x=>x.id===carreraId);
+  const ent = carrera.asignaturas.filter(a=>a.status==='entregado').length;
+  const prog = carrera.asignaturas.filter(a=>a.status==='progreso').length;
+  const no = carrera.asignaturas.filter(a=>a.status==='no').length;
+
+  const data = {
+    labels: ['Entregado','En progreso','No iniciado'],
+    datasets: [{
+      data: [ent,prog,no],
+      backgroundColor: ['#22c55e','#f59e0b','#ef4444'],
+      hoverOffset: 6
+    }]
+  };
+
+  const cfg = {
+    type: 'doughnut',
+    data,
+    options: {
+      plugins: { legend: { position: 'bottom', labels: { boxWidth:10 } } },
+      maintainAspectRatio: false
+    }
+  };
+
+  // destroy previous chart for this id
+  if(charts[carreraId]) {
+    try { charts[carreraId].destroy(); } catch(e){}
+  }
+  charts[carreraId] = new Chart(canvas, cfg);
+}
+
+function rebuildChart(carreraId){
+  // if panel is open and chart canvas exists, rebuild
+  const panel = document.getElementById(`panel-${carreraId}`);
+  if(!panel) return;
+  if(!panel.classList.contains('open')) return; // only update when visible
+  buildChartForCarrera(carreraId);
+}
+
+/* ==========================
+   Export / Import / Reset
+   ========================== */
+function downloadJSON(obj, filename='data.json'){
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+
+document.getElementById('btnExport').addEventListener('click', () => {
+  downloadJSON(DATA, 'avance_carreras_export.json');
+});
+
+document.getElementById('importFile').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!Array.isArray(parsed)) throw new Error('Formato incorrecto: se espera un arreglo de carreras.');
+      if(!confirm('Importar JSON reemplazará los datos locales. ¿Continuar?')) return;
+      DATA = parsed;
+      saveData(DATA);
+      renderCarreras('');
+    }catch(err){
+      alert('Error al importar JSON: ' + (err.message || err));
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  if(!confirm('Restablecer a los datos iniciales y borrar cambios locales?')) return;
+  DATA = deepCopy(INITIAL_DATA);
+  saveData(DATA);
+  renderCarreras('');
+});
+
+/* ==========================
+   Search
+   ========================== */
+searchInput.addEventListener('input', (e) => {
+  renderCarreras(e.target.value);
+});
+
+/* Keyboard shortcut: Ctrl+S export snapshot */
+window.addEventListener('keydown', (e) => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='s'){
+    e.preventDefault();
+    downloadJSON(DATA, 'avance_carreras_snapshot.json');
+  }
+});
+
+/* Helpers */
+function escapeHtml(s){
+  if(!s) return '';
+  return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+}
+
+/* expose for debugging */
+window.__AVANCE = {
+  getData: () => deepCopy(DATA),
+  resetToInitial: () => { DATA = deepCopy(INITIAL_DATA); saveData(DATA); renderCarreras(''); }
+};
+
+/* Initial render */
+renderCarreras();
+
+</script>
+</body>
+</html>
